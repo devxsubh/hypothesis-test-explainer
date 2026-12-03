@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hypothesis test explainer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    pre { background: #f4f4f5; padding: 1rem; overflow-x: auto; }
+    .verdict { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>One-sample t-test</h1>
+  <p><span id="n"></span> values drawn from a normal distribution with true mean <span id="true-mean"></span> and sigma <span id="sigma"></span> (seeded, so they are the same on every reload).</p>
+
+  <h2>H0: mean = <span id="mu-near"></span> (the true mean)</h2>
+  <p class="verdict" id="summary-near"></p>
+  <pre id="out-near"></pre>
+
+  <h2>H0: mean = <span id="mu-far"></span> (far from the true mean)</h2>
+  <p class="verdict" id="summary-far"></p>
+  <pre id="out-far"></pre>
+
+  <script type="module">
+    import ttest from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-ttest@v0.2.3-esm/index.mjs';
+    import { factory } from 'https://cdn.jsdelivr.net/gh/stdlib-js/random-base-normal@v0.2.2-esm/index.mjs';
+
+    const TRUE_MEAN = 5;
+    const SIGMA = 2;
+    const N = 20;
+    const FAR_MEAN = 8;
+    const ALPHA = 0.05;
+
+    // The page text reads its numbers from the constants above, so each one
+    // is set in a single place.
+    const setText = (id, value) => { document.getElementById(id).textContent = value; };
+    setText('n', N);
+    setText('true-mean', TRUE_MEAN);
+    setText('sigma', SIGMA);
+    setText('mu-near', TRUE_MEAN);
+    setText('mu-far', FAR_MEAN);
+
+    // A fixed seed keeps the numbers quoted in the README true on every visit.
+    const normal = factory(TRUE_MEAN, SIGMA, { seed: 1234 });
+
+    const sample = [];
+    for (let i = 0; i < N; i++) {
+      sample.push(normal());
+    }
+    console.log('sample:', sample);
+
+    const ciLevel = Math.round((1 - ALPHA) * 100);
+
+    // Tests the sample against one hypothesised mean and fills in the
+    // matching section: #summary-<key> and #out-<key>.
+    function show(mu, key) {
+      const out = ttest(sample, { mu, alpha: ALPHA });
+      console.log(`mu = ${mu}:`, out);
+
+      setText(`out-${key}`, out.print());
+
+      // Plain-language verdict above the table, so a reader gets the answer
+      // without having to decode the full report.
+      const verdict = out.rejected ? 'Reject H0' : 'Fail to reject H0';
+      const p = out.pValue < 0.0001 ? 'p < 0.0001' : `p = ${out.pValue.toFixed(4)}`;
+      setText(`summary-${key}`,
+        `${verdict}: ${p}, t = ${out.statistic.toFixed(3)}, ` +
+        `${ciLevel}% CI [${out.ci[0].toFixed(2)}, ${out.ci[1].toFixed(2)}]`);
+    }
+
+    // One null hypothesis that is true and one that is clearly false,
+    // shown side by side.
+    show(TRUE_MEAN, 'near');
+    show(FAR_MEAN, 'far');
+  </script>
+</body>
+</html>
