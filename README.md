@@ -42,7 +42,7 @@ You can change three things, and the plot is redrawn each time:
 
 - **z or t.** The critical values move from ±1.96 to ±2.09.
 - **The null mean.** At 5 the statistic sits near the middle (t ≈ 0.82). At 8 it lands at t ≈ −5.84, past the edge of the plot, so the marker is pinned to the edge and its label shows an arrow.
-- **alpha.** A smaller alpha pushes the critical values outward. At alpha = 0.0001 they are past ±4, so no region is shaded.
+- **alpha.** A smaller alpha pushes the critical values outward. At alpha = 0.0001 the z cutoffs are ±3.89, just inside the plot, so a thin sliver of each tail is shaded. The t cutoffs are ±4.90, past the edge, so nothing is shaded. When a cutoff is that close to the edge, its label moves to the inner side of its line so it stays on the plot.
 
 The confidence level in the labels is now `100 × (1 − alpha)` with up to two decimals. Rounding it to a whole number would have printed 98% for alpha = 0.025, when the interval is really 97.5%.
 

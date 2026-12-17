@@ -255,9 +255,10 @@
           const top = Math.max(VIEW.top + 14, py(dist.pdf(c) + 0.06));
           // Each label sits on the outer side of its line, so the pair never
           // overlaps even when the critical values are close together.
+          // flipInwardAtEdges() moves it inside if that runs off the plot.
           const [dx, anchor] = c < 0 ? [-3, 'end'] : [3, 'start'];
           parts.push(`<line class="crit" x1="${px(c)}" x2="${px(c)}" y1="${py(0)}" y2="${top}"/>`);
-          parts.push(`<text class="crit-label" x="${px(c) + dx}" y="${top - 4}" text-anchor="${anchor}">${c < 0 ? '−' : ''}${crit.toFixed(2)}</text>`);
+          parts.push(`<text class="crit-label" data-line-x="${px(c)}" x="${px(c) + dx}" y="${top - 4}" text-anchor="${anchor}">${c < 0 ? '−' : ''}${crit.toFixed(2)}</text>`);
         }
       }
 
@@ -276,9 +277,24 @@
       parts.push(`<text class="stat-label" x="${px(shown)}" y="${VIEW.top - 8}" text-anchor="${anchor}">${label}</text>`);
 
       document.getElementById('plot-body').innerHTML = parts.join('');
+      flipInwardAtEdges();
       setText('plot-title',
         `Null distribution of the ${symbol} statistic (${dist.name}), rejection region beyond ` +
         `±${crit.toFixed(2)}, observed ${symbol} = ${stat.toFixed(2)}`);
+    }
+
+    // A critical value near ±4 puts its outer-side label past the edge of the
+    // SVG. Measure each label as drawn (the font is larger on phones) and
+    // move any that overflow to the inner side of their line.
+    function flipInwardAtEdges() {
+      for (const label of document.querySelectorAll('#plot-body .crit-label')) {
+        const box = label.getBBox();
+        if (box.x >= 0 && box.x + box.width <= VIEW.width) continue;
+        const lineX = Number(label.dataset.lineX);
+        const outerIsLeft = label.getAttribute('text-anchor') === 'end';
+        label.setAttribute('text-anchor', outerIsLeft ? 'start' : 'end');
+        label.setAttribute('x', lineX + (outerIsLeft ? 3 : -3));
+      }
     }
 
     function render(kind, mu, alpha) {
@@ -312,6 +328,9 @@
     }
 
     form.addEventListener('input', update);
+    // Plot labels change size at the phone breakpoint, so the edge check in
+    // flipInwardAtEdges() has to run again when the page crosses it.
+    matchMedia('(max-width: 40rem)').addEventListener('change', update);
     form.addEventListener('submit', (event) => event.preventDefault());
     update();
   </script>
