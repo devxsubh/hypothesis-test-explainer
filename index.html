@@ -139,12 +139,29 @@
     }
 
     // Plain-language verdict above a table, so a reader gets the answer
-    // without having to decode the full report.
+    // without having to decode the full report. It spells out the
+    // comparison that decides the test (stdlib rejects when pValue <= alpha),
+    // so the verdict and the numbers next to it can't disagree.
     function summarize(out, symbol, level) {
       const verdict = out.rejected ? 'Reject H0' : 'Fail to reject H0';
-      const p = out.pValue < 0.0001 ? 'p < 0.0001' : `p = ${out.pValue.toFixed(4)}`;
-      return `${verdict}: ${p}, ${symbol} = ${out.statistic.toFixed(3)}, ` +
+      const comparison = `${formatP(out.pValue, out.alpha)} ${out.rejected ? '≤' : '>'} α = ${out.alpha}`;
+      return `${verdict}: ${comparison}, ${symbol} = ${out.statistic.toFixed(3)}, ` +
         `${level}% CI [${out.ci[0].toFixed(2)}, ${out.ci[1].toFixed(2)}]`;
+    }
+
+    // p to two significant digits, or more when two would round it onto the
+    // wrong side of alpha: p = 0.05004 has to print as 0.05004, not as 0.050
+    // next to "> α = 0.05". At 17 digits the printed number is p itself, so
+    // the loop always returns. A p below 0.0001 prints as "p < 0.0001", but
+    // only when alpha is at least 0.0001, so "p < 0.0001 ≤ α" stays true.
+    function formatP(p, alpha) {
+      if (p < 0.0001 && alpha >= 0.0001) return 'p < 0.0001';
+      const rejected = p <= alpha;
+      for (let digits = 2; digits <= 17; digits++) {
+        const shown = p.toPrecision(digits);
+        if (rejected ? Number(shown) <= alpha : Number(shown) > alpha) return `p = ${shown}`;
+      }
+      return `p = ${p}`;
     }
 
     // One null hypothesis that is true and one that is clearly false,

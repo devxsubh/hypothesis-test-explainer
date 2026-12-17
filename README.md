@@ -16,7 +16,7 @@ It then runs a two-sided t-test on that sample twice, with a different null hypo
 For each test, the page shows two things:
 
 - the result table from the library's `.print()` method
-- a plain-language verdict above the table, assembled from `rejected`, `pValue`, `statistic` and `ci`
+- a plain-language verdict above the table, assembled from `rejected`, `pValue`, `alpha`, `statistic` and `ci`. It writes out the comparison that decides the test, such as `p = 0.42 > α = 0.05`. p gets two significant digits, or as many more as it needs to stay on the correct side of alpha, so a p of 0.05004 prints in full instead of rounding to 0.050 next to "Fail to reject".
 
 The 95% confidence interval is the same in both tests, [4.42, 6.31]. It depends only on the sample, not on the hypothesis you test. Because the interval contains 5 and leaves out 8, it agrees with both decisions.
 
