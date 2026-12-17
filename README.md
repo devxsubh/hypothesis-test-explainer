@@ -1,6 +1,6 @@
 # Hypothesis test explainer
 
-A small web page that runs a one-sample t-test on a sample and shows what the result means.
+A small web page that runs one-sample t- and z-tests on a sample and shows what the results mean, including where the test statistic lands on its null distribution.
 
 ## What the page does
 
@@ -20,16 +20,44 @@ For each test, the page shows two things:
 
 The 95% confidence interval is the same in both tests, [4.42, 6.31]. It depends only on the sample, not on the hypothesis you test. Because the interval contains 5 and leaves out 8, it agrees with both decisions.
 
+### z-test against t-test
+
+Next, the page runs a z-test and a t-test on the same sample, both with mean = 5 as the null. The z-test is given the true sigma (2). The t-test has only the sample, so it estimates sigma from it. The two `.print()` tables sit one above the other, with a small table below them:
+
+| | z-test | t-test |
+|---|---|---|
+| Null distribution | standard normal | t, df = 19 |
+| Critical value | 1.960 | 2.093 |
+| Standard error | 2 / √20 = 0.447 | 2.016 / √20 = 0.451 |
+| 95% CI | [4.49, 6.24] | [4.42, 6.31] |
+| CI width | 1.753 | 1.887 |
+
+Both intervals are the sample mean ± critical value × standard error. The z interval is narrower mostly because of the critical value. A t-test that estimates sigma from 20 points has to allow for that estimate being off, and its heavier tails push the cutoff from 1.96 out to 2.09, about 7% wider. Here the sample's s (2.016) also happens to sit slightly above the true sigma, which widens the t interval a little more. On another sample s could fall below sigma, but the t critical value is always the larger of the two.
+
+### The null curve
+
+The last section draws the picture behind the decision. If the null hypothesis is true, the z statistic follows a standard normal and the t statistic follows a t distribution with n − 1 = 19 degrees of freedom. The page plots that density from −4 to 4 as an SVG, shades the two tails beyond ±critical value in red (together they hold alpha of the area), and draws a blue line at the statistic this sample produced. The other test's curve appears as a dashed grey line, so you can see the t distribution's heavier tails.
+
+You can change three things, and the plot is redrawn each time:
+
+- **z or t.** The critical values move from ±1.96 to ±2.09.
+- **The null mean.** At 5 the statistic sits near the middle (t ≈ 0.82). At 8 it lands at t ≈ −5.84, past the edge of the plot, so the marker is pinned to the edge and its label shows an arrow.
+- **alpha.** A smaller alpha pushes the critical values outward. At alpha = 0.0001 they are past ±4, so no region is shaded.
+
+The confidence level in the labels is now `100 × (1 − alpha)` with up to two decimals. Rounding it to a whole number would have printed 98% for alpha = 0.025, when the interval is really 97.5%.
+
 ## Why I built it
 
-I built this as a showcase for my Google Summer of Code application. It uses two packages from [stdlib](https://github.com/stdlib-js/stdlib), loaded in the browser as ES modules:
+I built this as a showcase for my Google Summer of Code application. It uses these packages from [stdlib](https://github.com/stdlib-js/stdlib), loaded in the browser as ES modules:
 
-- [`@stdlib/stats-ttest`](https://github.com/stdlib-js/stats-ttest) v0.2.3 runs the test
+- [`@stdlib/stats-ttest`](https://github.com/stdlib-js/stats-ttest) v0.2.3 and [`@stdlib/stats-ztest`](https://github.com/stdlib-js/stats-ztest) v0.2.3 run the tests
 - [`@stdlib/random-base-normal`](https://github.com/stdlib-js/random-base-normal) v0.2.2 generates the seeded sample
+- [`@stdlib/stats-base-dists-normal-pdf`](https://github.com/stdlib-js/stats-base-dists-normal-pdf) v0.2.2, [`-normal-quantile`](https://github.com/stdlib-js/stats-base-dists-normal-quantile) v0.2.2, [`@stdlib/stats-base-dists-t-pdf`](https://github.com/stdlib-js/stats-base-dists-t-pdf) v0.2.2 and [`-t-quantile`](https://github.com/stdlib-js/stats-base-dists-t-quantile) v0.2.3 give the null curves and critical values
+- [`@stdlib/array-linspace`](https://github.com/stdlib-js/array-linspace) v0.2.2 builds the x grid for the plot
 
 The point is to show that I can read the docs, use the library in a plain browser setup with no build step, and explain the statistics as well as compute them. Both packages publish ES module builds, and the page imports them straight from jsDelivr, so there is no bundler and no `node_modules`.
 
-The imports are pinned to the `v0.2.3-esm` and `v0.2.2-esm` tags on purpose. The unpinned `@esm` URL follows the latest build, and any change to the generator or the test would quietly change the sample and make the numbers above wrong. To upgrade, bump both tags, reload, and update this README if the results move.
+The imports are pinned to `v0.2.3-esm` or `v0.2.2-esm` tags on purpose. Not every package has a v0.2.3 ESM build, so some stay on v0.2.2. The unpinned `@esm` URL follows the latest build, and any change to the generator or the tests would quietly change the sample and make the numbers above wrong. To upgrade, bump the tags, reload, and update this README if the results move.
 
 ## How to run it
 
@@ -43,7 +71,7 @@ Run that in this folder, then open http://localhost:8000.
 
 Double-clicking `index.html` won't work: a page opened from disk has no origin, so the browser refuses to load its module imports. Any static server fixes that; `http.server` is just the one that comes with Python.
 
-To see the raw objects, open the browser's developer console. The page logs the sample array and the full result object for each test.
+To see the raw objects, open the browser's developer console. The page logs the sample array and the full result object for each test in the first two sections.
 
 ## Files
 
