@@ -20,13 +20,23 @@
     .plot .stat { stroke: #2563eb; stroke-width: 2; }
     .plot .stat-label { fill: #1d4ed8; font-weight: 600; }
     .legend { font-size: .9rem; color: #52525b; }
+    .controls { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: end; margin: 1rem 0; }
+    .controls fieldset { border: 0; padding: 0; margin: 0; }
+    .controls legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
+    .controls fieldset > div { display: flex; gap: 1rem; padding-bottom: .3rem; }
+    .controls label.field { display: flex; flex-direction: column; font-weight: 600; }
+    .controls input[type=number] { width: 6rem; font: inherit; padding: .2rem .4rem; margin-top: .25rem; }
+    .error { color: #b91c1c; min-height: 1.5em; margin: 0; }
+    /* The SVG scales down with the page, text included; on a phone the
+       12px labels would end up around 7px, so draw them larger there. */
+    @media (max-width: 40rem) { .plot text { font-size: 20px; } }
     table { border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
     th, td { padding: .25rem .75rem; border-bottom: 1px solid #e4e4e7; text-align: right; }
     th:first-child, td:first-child { text-align: left; }
   </style>
 </head>
 <body>
-  <h1>One-sample t-test</h1>
+  <h1>One-sample t-test and z-test</h1>
   <p><span id="n"></span> values drawn from a normal distribution with true mean <span id="true-mean"></span> and sigma <span id="sigma"></span> (seeded, so they are the same on every reload).</p>
 
   <h2>H0: mean = <span id="mu-near"></span> (the true mean)</h2>
@@ -50,6 +60,19 @@
   <p id="zt-why"></p>
 
   <h2>Where the statistic lands on the null curve</h2>
+  <p>Switch the test, or change the null mean or alpha, and the curve, the critical values and the statistic are recomputed. Try mu = 8 to see a statistic land deep in the tail, or switch between z and t to watch the critical value move between 1.96 and 2.09.</p>
+  <form class="controls" id="controls">
+    <fieldset>
+      <legend>Test</legend>
+      <div>
+        <label><input type="radio" name="kind" value="z"> z (sigma = <span id="sigma-ctl"></span> known)</label>
+        <label><input type="radio" name="kind" value="t" checked> t (sigma estimated)</label>
+      </div>
+    </fieldset>
+    <label class="field">H0 mean (mu)<input type="number" id="mu" step="0.1"></label>
+    <label class="field">alpha<input type="number" id="alpha" step="0.005" min="0.001" max="0.999"></label>
+  </form>
+  <p class="error" id="error" role="alert"></p>
   <p class="verdict" id="summary-plot"></p>
   <svg class="plot" id="plot" viewBox="0 0 640 300" role="img" aria-labelledby="plot-title">
     <title id="plot-title"></title>
@@ -92,7 +115,11 @@
     }
     console.log('sample:', sample);
 
-    const ciLevel = Math.round((1 - ALPHA) * 100);
+    // Confidence level as a percentage. Rounding to a whole number would
+    // print 98% for alpha = 0.025; two decimals keep 97.5 and drop the float
+    // noise in values like 100 * (1 - 0.1) = 90.00000000000001.
+    const levelOf = (alpha) => +(100 * (1 - alpha)).toFixed(2);
+    const ciLevel = levelOf(ALPHA);
 
     // Tests the sample against one hypothesised mean and fills in the
     // matching section: #summary-<key> and #out-<key>.
@@ -235,7 +262,8 @@
       const stat = out.statistic;
       const shown = Math.min(XMAX, Math.max(XMIN, stat));
       const off = stat > XMAX ? ' →' : stat < XMIN ? '← ' : '';
-      const label = stat < XMIN ? `${off}${symbol} = ${stat.toFixed(2)}` : `${symbol} = ${stat.toFixed(2)}${off}`;
+      const value = stat.toFixed(2).replace('-', '−');
+      const label = stat < XMIN ? `${off}${symbol} = ${value}` : `${symbol} = ${value}${off}`;
       const anchor = shown > 2.5 ? 'end' : shown < -2.5 ? 'start' : 'middle';
       parts.push(`<line class="stat" x1="${px(shown)}" x2="${px(shown)}" y1="${py(0)}" y2="${VIEW.top}"/>`);
       parts.push(`<text class="stat-label" x="${px(shown)}" y="${VIEW.top - 8}" text-anchor="${anchor}">${label}</text>`);
@@ -250,13 +278,35 @@
       const out = kind === 'z'
         ? ztest(sample, SIGMA, { mu, alpha })
         : ttest(sample, { mu, alpha });
-      const level = Math.round((1 - alpha) * 100);
-      setText('summary-plot', summarize(out, kind, level));
+      setText('summary-plot', summarize(out, kind, levelOf(alpha)));
       setText('out-plot', out.print());
       drawPlot(kind, out, alpha);
     }
 
-    render('t', TRUE_MEAN, ALPHA);
+    // ---- Controls -------------------------------------------------------
+    const form = document.getElementById('controls');
+    const muInput = document.getElementById('mu');
+    const alphaInput = document.getElementById('alpha');
+    setText('sigma-ctl', SIGMA);
+    muInput.value = TRUE_MEAN;
+    alphaInput.value = ALPHA;
+
+    // Rerun the chosen test and redraw everything from the current inputs.
+    // An invalid value leaves the last good plot in place with a message.
+    function update() {
+      const kind = form.elements.kind.value;
+      const mu = muInput.valueAsNumber;
+      const alpha = alphaInput.valueAsNumber;
+      let problem = '';
+      if (!Number.isFinite(mu)) problem = 'Enter a number for the null mean.';
+      else if (!(alpha > 0 && alpha < 1)) problem = 'alpha must be between 0 and 1, for example 0.05.';
+      setText('error', problem);
+      if (!problem) render(kind, mu, alpha);
+    }
+
+    form.addEventListener('input', update);
+    form.addEventListener('submit', (event) => event.preventDefault());
+    update();
   </script>
 </body>
 </html>
