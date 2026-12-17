@@ -8,10 +8,18 @@
     body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
     pre { background: #f4f4f5; padding: 1rem; overflow-x: auto; }
     .verdict { font-weight: 600; }
-    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-    .pair pre { margin: 0; }
-    .pair h3 { margin: 0 0 .5rem; font-size: 1rem; }
-    @media (max-width: 40rem) { .pair { grid-template-columns: 1fr; } }
+    .pair h3 { margin: 1rem 0 .5rem; font-size: 1rem; }
+    .plot { width: 100%; height: auto; display: block; margin: 1rem 0; }
+    .plot text { font: 12px system-ui, sans-serif; fill: #3f3f46; }
+    .plot .axis { stroke: #a1a1aa; }
+    .plot .curve { fill: none; stroke: #18181b; stroke-width: 2; }
+    .plot .ghost { fill: none; stroke: #a1a1aa; stroke-width: 1.5; stroke-dasharray: 4 4; }
+    .plot .reject { fill: #dc2626; fill-opacity: .25; }
+    .plot .crit { stroke: #dc2626; stroke-dasharray: 3 3; }
+    .plot .crit-label { fill: #b91c1c; }
+    .plot .stat { stroke: #2563eb; stroke-width: 2; }
+    .plot .stat-label { fill: #1d4ed8; font-weight: 600; }
+    .legend { font-size: .9rem; color: #52525b; }
     table { border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
     th, td { padding: .25rem .75rem; border-bottom: 1px solid #e4e4e7; text-align: right; }
     th:first-child, td:first-child { text-align: left; }
@@ -41,11 +49,23 @@
   </table>
   <p id="zt-why"></p>
 
+  <h2>Where the statistic lands on the null curve</h2>
+  <p class="verdict" id="summary-plot"></p>
+  <svg class="plot" id="plot" viewBox="0 0 640 300" role="img" aria-labelledby="plot-title">
+    <title id="plot-title"></title>
+    <g id="plot-body"></g>
+  </svg>
+  <p class="legend">Solid curve: the distribution of the statistic if H0 is true. Red: the rejection region, which holds alpha of the area split between both tails. Blue: the statistic from this sample. Dashed grey: the other test's null curve, for comparison.</p>
+  <pre id="out-plot"></pre>
+
   <script type="module">
     import ttest from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-ttest@v0.2.3-esm/index.mjs';
     import ztest from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-ztest@v0.2.3-esm/index.mjs';
     import normalQuantile from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-base-dists-normal-quantile@v0.2.2-esm/index.mjs';
     import tQuantile from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-base-dists-t-quantile@v0.2.3-esm/index.mjs';
+    import normalPdf from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-base-dists-normal-pdf@v0.2.2-esm/index.mjs';
+    import tPdf from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-base-dists-t-pdf@v0.2.2-esm/index.mjs';
+    import linspace from 'https://cdn.jsdelivr.net/gh/stdlib-js/array-linspace@v0.2.2-esm/index.mjs';
     import { factory } from 'https://cdn.jsdelivr.net/gh/stdlib-js/random-base-normal@v0.2.2-esm/index.mjs';
 
     const TRUE_MEAN = 5;
@@ -81,14 +101,16 @@
       console.log(`mu = ${mu}:`, out);
 
       setText(`out-${key}`, out.print());
+      setText(`summary-${key}`, summarize(out, 't', ciLevel));
+    }
 
-      // Plain-language verdict above the table, so a reader gets the answer
-      // without having to decode the full report.
+    // Plain-language verdict above a table, so a reader gets the answer
+    // without having to decode the full report.
+    function summarize(out, symbol, level) {
       const verdict = out.rejected ? 'Reject H0' : 'Fail to reject H0';
       const p = out.pValue < 0.0001 ? 'p < 0.0001' : `p = ${out.pValue.toFixed(4)}`;
-      setText(`summary-${key}`,
-        `${verdict}: ${p}, t = ${out.statistic.toFixed(3)}, ` +
-        `${ciLevel}% CI [${out.ci[0].toFixed(2)}, ${out.ci[1].toFixed(2)}]`);
+      return `${verdict}: ${p}, ${symbol} = ${out.statistic.toFixed(3)}, ` +
+        `${level}% CI [${out.ci[0].toFixed(2)}, ${out.ci[1].toFixed(2)}]`;
     }
 
     // One null hypothesis that is true and one that is clearly false,
@@ -130,6 +152,111 @@
       `${((tCrit / zCrit - 1) * 100).toFixed(1)}% wider. The standard errors differ only ` +
       `because s landed a little ${s > SIGMA ? 'above' : 'below'} sigma; on another sample s ` +
       `could fall below sigma, but the t critical value is always the larger one.`);
+
+    // ---- The null curve -------------------------------------------------
+    // Under H0 the z statistic follows a standard normal and the t statistic
+    // a t distribution with n - 1 degrees of freedom. The plot draws that
+    // curve, shades the two tails beyond ±critical value, and marks where
+    // this sample's statistic fell.
+    const XMIN = -4;
+    const XMAX = 4;
+    const YMAX = 0.42; // a bit above the normal peak, 1/sqrt(2π) ≈ 0.399
+    const VIEW = { width: 640, height: 300, left: 16, right: 16, top: 28, bottom: 32 };
+    const plotW = VIEW.width - VIEW.left - VIEW.right;
+    const plotH = VIEW.height - VIEW.top - VIEW.bottom;
+    const grid = linspace(XMIN, XMAX, 401);
+
+    // Data to pixels. SVG's y axis points down, so density 0 sits at the
+    // bottom of the plot area and YMAX at the top.
+    const px = (x) => VIEW.left + ((x - XMIN) / (XMAX - XMIN)) * plotW;
+    const py = (y) => VIEW.top + plotH - (y / YMAX) * plotH;
+    const pt = (x, y) => `${px(x).toFixed(1)},${py(y).toFixed(1)}`;
+
+    function nullDistribution(kind, df) {
+      if (kind === 'z') {
+        return {
+          name: 'standard normal',
+          pdf: (x) => normalPdf(x, 0, 1),
+          quantile: (p) => normalQuantile(p, 0, 1),
+        };
+      }
+      return {
+        name: `t with df = ${df}`,
+        pdf: (x) => tPdf(x, df),
+        quantile: (p) => tQuantile(p, df),
+      };
+    }
+
+    function curvePoints(pdf) {
+      return Array.from(grid, (x) => pt(x, pdf(x))).join(' ');
+    }
+
+    // Closed outline of the area under the curve between a and b.
+    function areaPoints(pdf, a, b) {
+      const pts = [pt(a, 0), pt(a, pdf(a))];
+      for (const x of grid) {
+        if (x > a && x < b) pts.push(pt(x, pdf(x)));
+      }
+      pts.push(pt(b, pdf(b)), pt(b, 0));
+      return pts.join(' ');
+    }
+
+    function drawPlot(kind, out, alpha) {
+      const symbol = kind;
+      const dist = nullDistribution(kind, tOut.df);
+      const other = nullDistribution(kind === 'z' ? 't' : 'z', tOut.df);
+      const crit = dist.quantile(1 - alpha / 2);
+      const parts = [];
+
+      // x axis with integer ticks
+      parts.push(`<line class="axis" x1="${px(XMIN)}" x2="${px(XMAX)}" y1="${py(0)}" y2="${py(0)}"/>`);
+      for (let x = XMIN; x <= XMAX; x++) {
+        parts.push(`<line class="axis" x1="${px(x)}" x2="${px(x)}" y1="${py(0)}" y2="${py(0) + 5}"/>`);
+        parts.push(`<text x="${px(x)}" y="${py(0) + 18}" text-anchor="middle">${x < 0 ? `−${-x}` : x}</text>`);
+      }
+
+      // Rejection region: each tail holds alpha / 2. When the critical value
+      // is past the edge of the plot the tails are too thin to draw.
+      if (crit < XMAX) {
+        parts.push(`<polygon class="reject" points="${areaPoints(dist.pdf, XMIN, -crit)}"/>`);
+        parts.push(`<polygon class="reject" points="${areaPoints(dist.pdf, crit, XMAX)}"/>`);
+        for (const c of [-crit, crit]) {
+          const top = py(dist.pdf(c) + 0.06);
+          parts.push(`<line class="crit" x1="${px(c)}" x2="${px(c)}" y1="${py(0)}" y2="${top}"/>`);
+          parts.push(`<text class="crit-label" x="${px(c)}" y="${top - 4}" text-anchor="middle">${c < 0 ? '−' : ''}${crit.toFixed(2)}</text>`);
+        }
+      }
+
+      parts.push(`<polyline class="ghost" points="${curvePoints(other.pdf)}"/>`);
+      parts.push(`<polyline class="curve" points="${curvePoints(dist.pdf)}"/>`);
+
+      // The statistic. If it falls off the plot, pin the marker to the edge
+      // and say so in the label.
+      const stat = out.statistic;
+      const shown = Math.min(XMAX, Math.max(XMIN, stat));
+      const off = stat > XMAX ? ' →' : stat < XMIN ? '← ' : '';
+      const label = stat < XMIN ? `${off}${symbol} = ${stat.toFixed(2)}` : `${symbol} = ${stat.toFixed(2)}${off}`;
+      const anchor = shown > 2.5 ? 'end' : shown < -2.5 ? 'start' : 'middle';
+      parts.push(`<line class="stat" x1="${px(shown)}" x2="${px(shown)}" y1="${py(0)}" y2="${VIEW.top}"/>`);
+      parts.push(`<text class="stat-label" x="${px(shown)}" y="${VIEW.top - 8}" text-anchor="${anchor}">${label}</text>`);
+
+      document.getElementById('plot-body').innerHTML = parts.join('');
+      setText('plot-title',
+        `Null distribution of the ${symbol} statistic (${dist.name}), rejection region beyond ` +
+        `±${crit.toFixed(2)}, observed ${symbol} = ${stat.toFixed(2)}`);
+    }
+
+    function render(kind, mu, alpha) {
+      const out = kind === 'z'
+        ? ztest(sample, SIGMA, { mu, alpha })
+        : ttest(sample, { mu, alpha });
+      const level = Math.round((1 - alpha) * 100);
+      setText('summary-plot', summarize(out, kind, level));
+      setText('out-plot', out.print());
+      drawPlot(kind, out, alpha);
+    }
+
+    render('t', TRUE_MEAN, ALPHA);
   </script>
 </body>
 </html>
