@@ -248,9 +248,16 @@
         parts.push(`<polygon class="reject" points="${areaPoints(dist.pdf, XMIN, -crit)}"/>`);
         parts.push(`<polygon class="reject" points="${areaPoints(dist.pdf, crit, XMAX)}"/>`);
         for (const c of [-crit, crit]) {
-          const top = py(dist.pdf(c) + 0.06);
+          // Labels sit a little above the curve, but never above the plot
+          // area: with a large alpha the critical values are near 0, where
+          // the curve is close to YMAX, and the label would leave the SVG and
+          // run into the statistic's label.
+          const top = Math.max(VIEW.top + 14, py(dist.pdf(c) + 0.06));
+          // Each label sits on the outer side of its line, so the pair never
+          // overlaps even when the critical values are close together.
+          const [dx, anchor] = c < 0 ? [-3, 'end'] : [3, 'start'];
           parts.push(`<line class="crit" x1="${px(c)}" x2="${px(c)}" y1="${py(0)}" y2="${top}"/>`);
-          parts.push(`<text class="crit-label" x="${px(c)}" y="${top - 4}" text-anchor="middle">${c < 0 ? '−' : ''}${crit.toFixed(2)}</text>`);
+          parts.push(`<text class="crit-label" x="${px(c) + dx}" y="${top - 4}" text-anchor="${anchor}">${c < 0 ? '−' : ''}${crit.toFixed(2)}</text>`);
         }
       }
 
