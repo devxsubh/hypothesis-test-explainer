@@ -44,7 +44,9 @@ You can change three things, and the plot is redrawn each time:
 - **The null mean.** At 5 the statistic sits near the middle (t ≈ 0.82). At 8 it lands at t ≈ −5.84, past the edge of the plot, so the marker is pinned to the edge and its label shows an arrow.
 - **alpha.** A smaller alpha pushes the critical values outward. At alpha = 0.0001 the z cutoffs are ±3.89, just inside the plot, so a thin sliver of each tail is shaded. The t cutoffs are ±4.90, past the edge, so nothing is shaded. When a cutoff is that close to the edge, its label moves to the inner side of its line so it stays on the plot.
 
-The confidence level in the labels is now `100 × (1 − alpha)` with up to two decimals. Rounding it to a whole number would have printed 98% for alpha = 0.025, when the interval is really 97.5%.
+alpha is limited to 0.0001–0.5. That range covers the alphas real tests use (0.1, 0.05, 0.01, 0.001) and stays clear of the two places where the page breaks down. Near 0, at about 1e-16, 1 − alpha/2 rounds to exactly 1 and the critical value becomes infinite. Past 0.5, the cutoffs crowd the peak of the curve and the "rejection region" covers most of it.
+
+The confidence level in the labels is `100 × (1 − alpha)` to ten significant digits. Rounding it to a whole number would have printed 98% for alpha = 0.025, when the interval is really 97.5%, and two decimals would have printed 99.98% for alpha = 0.00015 instead of 99.985%.
 
 ## Why I built it
 

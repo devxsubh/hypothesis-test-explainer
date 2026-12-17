@@ -70,7 +70,7 @@
       </div>
     </fieldset>
     <label class="field">H0 mean (mu)<input type="number" id="mu" step="0.1"></label>
-    <label class="field">alpha<input type="number" id="alpha" step="0.005" min="0" max="0.999"></label>
+    <label class="field">alpha<input type="number" id="alpha" step="0.005" min="0"></label>
   </form>
   <p class="error" id="error" role="alert"></p>
   <p class="verdict" id="summary-plot"></p>
@@ -96,6 +96,12 @@
     const N = 20;
     const FAR_MEAN = 8;
     const ALPHA = 0.05;
+    // The alpha values the controls accept. Real tests use 0.1 down to
+    // 0.001. At the low end the critical value stays finite (below about
+    // 1e-16, 1 - alpha/2 rounds to exactly 1 and the quantile is Infinity);
+    // at the high end the cutoffs stay at least ±0.67 away from the peak.
+    const ALPHA_MIN = 0.0001;
+    const ALPHA_MAX = 0.5;
 
     // The page text reads its numbers from the constants above, so each one
     // is set in a single place.
@@ -116,9 +122,10 @@
     console.log('sample:', sample);
 
     // Confidence level as a percentage. Rounding to a whole number would
-    // print 98% for alpha = 0.025; two decimals keep 97.5 and drop the float
-    // noise in values like 100 * (1 - 0.1) = 90.00000000000001.
-    const levelOf = (alpha) => +(100 * (1 - alpha)).toFixed(2);
+    // print 98% for alpha = 0.025, and two decimals would print 99.98% for
+    // alpha = 0.00015. Ten significant digits keep 97.5 and 99.985 exact and
+    // drop float noise like 100 * (1 - 0.01234) = 98.76599999999999.
+    const levelOf = (alpha) => +(100 * (1 - alpha)).toPrecision(10);
     const ciLevel = levelOf(ALPHA);
 
     // Tests the sample against one hypothesised mean and fills in the
@@ -313,6 +320,10 @@
     setText('sigma-ctl', SIGMA);
     muInput.value = TRUE_MEAN;
     alphaInput.value = ALPHA;
+    // min stays 0 in the HTML, not ALPHA_MIN: the browser counts step from
+    // min, and the arrows should land on 0.005, 0.01, ..., 0.05. Values
+    // below ALPHA_MIN are caught in update() instead.
+    alphaInput.max = ALPHA_MAX;
 
     // Rerun the chosen test and redraw everything from the current inputs.
     // An invalid value leaves the last good plot in place with a message.
@@ -322,7 +333,9 @@
       const alpha = alphaInput.valueAsNumber;
       let problem = '';
       if (!Number.isFinite(mu)) problem = 'Enter a number for the null mean.';
-      else if (!(alpha > 0 && alpha < 1)) problem = 'alpha must be between 0 and 1, for example 0.05.';
+      else if (!(alpha >= ALPHA_MIN && alpha <= ALPHA_MAX)) {
+        problem = `alpha must be between ${ALPHA_MIN} and ${ALPHA_MAX}, for example 0.05.`;
+      }
       setText('error', problem);
       if (!problem) render(kind, mu, alpha);
     }
