@@ -370,11 +370,16 @@
     }
 
     form.addEventListener('input', update);
-    // Plot labels change size at the phone breakpoint, so the edge check in
-    // flipInwardAtEdges() has to run again when the page crosses it.
-    matchMedia('(max-width: 40rem)').addEventListener('change', update);
     form.addEventListener('submit', (event) => event.preventDefault());
     update();
+
+    // Plot labels change size at the phone breakpoint, so the edge check in
+    // flipInwardAtEdges() has to run again when the page crosses it. Safari
+    // 13 and older only have the older addListener() on a media query list;
+    // calling addEventListener() there would throw.
+    const phone = matchMedia('(max-width: 40rem)');
+    if (phone.addEventListener) phone.addEventListener('change', update);
+    else phone.addListener(update);
   </script>
 </body>
 </html>
