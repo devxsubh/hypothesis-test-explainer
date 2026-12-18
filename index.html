@@ -19,7 +19,7 @@
     .plot .crit-label { fill: #b91c1c; }
     .plot .stat { stroke: #2563eb; stroke-width: 2; }
     .plot .stat-label { fill: #1d4ed8; font-weight: 600; }
-    .legend { font-size: .9rem; color: #52525b; }
+    .legend, .note { font-size: .9rem; color: #52525b; }
     .controls { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: end; margin: 1rem 0; }
     .controls fieldset { border: 0; padding: 0; margin: 0; }
     .controls legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
@@ -46,6 +46,7 @@
   <h2>H0: mean = <span id="mu-far"></span> (far from the true mean)</h2>
   <p class="verdict" id="summary-far"></p>
   <pre id="out-far"></pre>
+  <p class="note">stdlib's report rounds p to 4 decimals, so a very small p prints as 0. The verdict line above it compares the exact p with α.</p>
 
   <h2>Known sigma or not: z-test against t-test, H0: mean = <span id="mu-zt"></span></h2>
   <p>Both tests below run on the same <span id="n-zt"></span> values. The z-test is told the true sigma; the t-test only has the sample.</p>
@@ -80,6 +81,7 @@
   </svg>
   <p class="legend">Solid curve: the distribution of the statistic if H0 is true. Red: the rejection region, which holds alpha of the area split between both tails. Blue: the statistic from this sample. Dashed grey: the other test's null curve, for comparison.</p>
   <pre id="out-plot"></pre>
+  <p class="note">stdlib's report rounds p to 4 decimals, so a very small p prints as 0. The verdict line above it compares the exact p with α.</p>
 
   <script type="module">
     import ttest from 'https://cdn.jsdelivr.net/gh/stdlib-js/stats-ttest@v0.2.3-esm/index.mjs';
@@ -102,6 +104,12 @@
     // at the high end the cutoffs stay at least ±0.67 away from the peak.
     const ALPHA_MIN = 0.0001;
     const ALPHA_MAX = 0.5;
+    // The null means the controls accept: |mu| <= MU_LIMIT. stdlib builds
+    // the interval as mu + (statistic ± q) × se with statistic =
+    // (mean - mu) / se, so a huge mu cancels away the precision of the
+    // mean: at mu = 1e16 the t interval reads [4.00, 8.00], not
+    // [4.42, 6.31]. Up to 1e6 the error is far below the 2 decimals shown.
+    const MU_LIMIT = 1e6;
 
     // The page text reads its numbers from the constants above, so each one
     // is set in a single place.
@@ -350,6 +358,10 @@
       const alpha = alphaInput.valueAsNumber;
       let problem = '';
       if (!Number.isFinite(mu)) problem = 'Enter a number for the null mean.';
+      else if (Math.abs(mu) > MU_LIMIT) {
+        const limit = MU_LIMIT.toLocaleString('en-US');
+        problem = `mu must be between −${limit} and ${limit}.`;
+      }
       else if (!(alpha >= ALPHA_MIN && alpha <= ALPHA_MAX)) {
         problem = `alpha must be between ${ALPHA_MIN} and ${ALPHA_MAX}, for example 0.05.`;
       }

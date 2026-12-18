@@ -15,7 +15,7 @@ It then runs a two-sided t-test on that sample twice, with a different null hypo
 
 For each test, the page shows two things:
 
-- the result table from the library's `.print()` method
+- the result table from the library's `.print()` method. It rounds p to 4 decimals, so the mean = 8 table prints `pValue: 0` for a p of about 0.0000127. A note under that table, and under the one in the plot section, says so.
 - a plain-language verdict above the table, assembled from `rejected`, `pValue`, `alpha`, `statistic` and `ci`. It writes out the comparison that decides the test, such as `p = 0.42 > α = 0.05`. p gets two significant digits, or as many more as it needs to stay on the correct side of alpha, so a p of 0.05004 prints in full instead of rounding to 0.050 next to "Fail to reject".
 
 The 95% confidence interval is the same in both tests, [4.42, 6.31]. It depends only on the sample, not on the hypothesis you test. Because the interval contains 5 and leaves out 8, it agrees with both decisions.
@@ -41,7 +41,7 @@ The last section draws the picture behind the decision. If the null hypothesis i
 You can change three things, and the plot is redrawn each time:
 
 - **z or t.** The critical values move from ±1.96 to ±2.09.
-- **The null mean.** At 5 the statistic sits near the middle (t ≈ 0.82). At 8 it lands at t ≈ −5.84, past the edge of the plot, so the marker is pinned to the edge and its label shows an arrow.
+- **The null mean.** At 5 the statistic sits near the middle (t ≈ 0.82). At 8 it lands at t ≈ −5.84, past the edge of the plot, so the marker is pinned to the edge and its label shows an arrow. The null mean is limited to ±1,000,000. stdlib computes the interval as mu + (statistic ± critical value) × standard error, and for a huge mu the subtraction inside the statistic loses the sample mean's precision: at mu = 1e16 the t interval comes out as [4.00, 8.00] instead of [4.42, 6.31].
 - **alpha.** A smaller alpha pushes the critical values outward. At alpha = 0.0001 the z cutoffs are ±3.89, just inside the plot, so a thin sliver of each tail is shaded. The t cutoffs are ±4.90, past the edge, so nothing is shaded. When a cutoff is that close to the edge, its label moves to the inner side of its line so it stays on the plot.
 
 alpha is limited to 0.0001–0.5. That range covers the alphas real tests use (0.1, 0.05, 0.01, 0.001) and stays clear of the two places where the page breaks down. Near 0, at about 1e-16, 1 − alpha/2 rounds to exactly 1 and the critical value becomes infinite. Past 0.5, the cutoffs crowd the peak of the curve and the "rejection region" covers most of it.
